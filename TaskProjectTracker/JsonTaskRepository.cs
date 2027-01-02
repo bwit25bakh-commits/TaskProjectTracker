@@ -1,7 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Text.Json;
+﻿using System.Text.Json;
 
 namespace TaskProjectTracker
 {
@@ -18,6 +15,7 @@ namespace TaskProjectTracker
             Directory.CreateDirectory(dataFolder);
         }
 
+        // LOAD TASKS FROM JSON FILE
         public List<Task> LoadTasks()
         {
             try
@@ -26,43 +24,70 @@ namespace TaskProjectTracker
                 {
                     return new List<Task>();
                 }
-
-                string json = File.ReadAllText(FilePath);
-
-                if (string.IsNullOrWhiteSpace(json))
+                else
                 {
-                    return new List<Task>();
-                }
+                    string json = File.ReadAllText(FilePath);
 
-                return JsonSerializer.Deserialize<List<Task>>(json)
-                       ?? new List<Task>();
+                    if (string.IsNullOrWhiteSpace(json))
+                    {
+                        return new List<Task>();
+                    }
+                    else
+                    {
+                        return JsonSerializer.Deserialize<List<Task>>(json)
+                               ?? new List<Task>();
+                    }
+                }
             }
-            catch (JsonException)
+            catch (JsonException ex)
             {
                 Console.WriteLine(
-                    "Warning: The task JSON file contains invalid data.");
+                    $"Invalid JSON data: {ex.Message}");
 
                 return new List<Task>();
             }
             catch (IOException ex)
             {
-                Console.WriteLine($"File reading error: {ex.Message}");
+                Console.WriteLine(
+                    $"File reading error: {ex.Message}");
+
+                return new List<Task>();
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                Console.WriteLine(
+                    $"Permission denied: {ex.Message}");
+
                 return new List<Task>();
             }
         }
 
+        // SAVE TASKS TO JSON FILE
         public void SaveTasks(List<Task> tasks)
         {
-            Directory.CreateDirectory(dataFolder);
+            try
+            {
+                Directory.CreateDirectory(dataFolder);
 
-            string json = JsonSerializer.Serialize(
-                tasks,
-                new JsonSerializerOptions
-                {
-                    WriteIndented = true
-                });
+                string json = JsonSerializer.Serialize(
+                    tasks,
+                    new JsonSerializerOptions
+                    {
+                        WriteIndented = true
+                    });
 
-            File.WriteAllText(FilePath, json);
+                File.WriteAllText(FilePath, json);
+            }
+            catch (IOException ex)
+            {
+                throw new IOException(
+                    "Unable to save tasks to the JSON file.", ex);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                throw new UnauthorizedAccessException(
+                    "Permission denied while saving tasks.", ex);
+            }
         }
     }
 }

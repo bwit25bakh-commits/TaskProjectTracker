@@ -1,20 +1,26 @@
-﻿using System;
+﻿
+using System;
 using System.Collections.Generic;
-using System.Text;
-
 
 namespace TaskProjectTracker
 {
     public abstract class ReportGenerator
     {
-        protected List<Task> tasks;
+        protected readonly List<Task> tasks;
 
         protected ReportGenerator(List<Task> tasks)
         {
-            this.tasks = tasks;
+            if (tasks == null)
+            {
+                throw new ArgumentNullException(nameof(tasks));
+            }
+            else
+            {
+                this.tasks = new List<Task>(tasks);
+            }
         }
 
+        // Each child class must implement its own report.
         public abstract string GenerateReport();
     }
 }
-

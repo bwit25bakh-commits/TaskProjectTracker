@@ -1,4 +1,5 @@
-﻿using System;
+﻿
+using System;
 using System.IO;
 
 namespace TaskProjectTracker
@@ -16,7 +17,7 @@ namespace TaskProjectTracker
             Directory.CreateDirectory(dataFolder);
         }
 
-        // Record an activity
+        // RECORD AN ACTIVITY
         public void LogActivity(string message)
         {
             try
@@ -27,27 +28,29 @@ namespace TaskProjectTracker
                 File.AppendAllText(
                     LogFilePath,
                     logEntry + Environment.NewLine);
-
-                Console.WriteLine("Activity recorded successfully.");
             }
             catch (IOException ex)
             {
-                Console.WriteLine(
-                    $"Unable to write activity log: {ex.Message}");
+                throw new IOException(
+                    "Unable to write activity log.", ex);
             }
             catch (UnauthorizedAccessException ex)
             {
-                Console.WriteLine(
-                    $"Permission denied: {ex.Message}");
+                throw new IOException(
+                    "Permission denied while writing activity log.", ex);
             }
         }
 
-        // Read activity history
+        // READ ACTIVITY HISTORY
         public string ReadActivityLog()
         {
             try
             {
-                if (File.Exists(LogFilePath))
+                if (!File.Exists(LogFilePath))
+                {
+                    return "No activity history found.";
+                }
+                else
                 {
                     string content = File.ReadAllText(LogFilePath);
 
@@ -60,10 +63,6 @@ namespace TaskProjectTracker
                         return content;
                     }
                 }
-                else
-                {
-                    return "No activity history found.";
-                }
             }
             catch (IOException ex)
             {
@@ -73,6 +72,22 @@ namespace TaskProjectTracker
             {
                 return $"Permission denied: {ex.Message}";
             }
+        }
+
+        // VIEW ACTIVITY LOG SCREEN
+        public void ViewActivityLogScreen()
+        {
+            Console.Clear();
+
+            Console.ForegroundColor = ConsoleColor.Cyan;
+            Console.WriteLine("===== ACTIVITY HISTORY =====");
+            Console.ResetColor();
+
+            Console.WriteLine();
+            Console.WriteLine(ReadActivityLog());
+
+            Console.WriteLine("\nPress any key to continue...");
+            Console.ReadKey();
         }
     }
 }

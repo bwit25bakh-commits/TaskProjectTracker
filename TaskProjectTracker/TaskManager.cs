@@ -1,16 +1,19 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 
 namespace TaskProjectTracker
 {
     public class TaskManager
     {
+        // DEPENDENCIES AND TASK COLLECTION
         private List<Task> tasks;
         private readonly ITaskRepository repository;
         private readonly ActivityLogger logger;
 
+        // CONSTRUCTOR
         public TaskManager(ITaskRepository repository, ActivityLogger logger)
         {
             this.repository = repository;
@@ -26,89 +29,101 @@ namespace TaskProjectTracker
             Console.WriteLine("===== CREATE NEW TASK =====");
             Console.ResetColor();
 
-            Console.Write("Enter Task ID: ");
-            string id = Console.ReadLine() ?? "";
-
-            Console.Write("Enter Task Title: ");
-            string title = Console.ReadLine() ?? "";
-
-            Console.Write("Enter Description: ");
-            string description = Console.ReadLine() ?? "";
-
-            Console.Write("Enter Due Date (dd/MM/yyyy): ");
-            string dateInput = Console.ReadLine() ?? "";
-
-            DateTime dueDate;
-
-            if (DateTime.TryParseExact(
-                dateInput,"dd/MM/yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out dueDate))
+            try
             {
-                Console.WriteLine("Date accepted.");
-            }
-            else
-            {
-                Console.WriteLine("Invalid date format.");
-                return;
-            }
+                Console.Write("\nEnter Task ID: ");
+                string id = Console.ReadLine()?.Trim() ?? "";
 
-            Console.WriteLine("\nPriority:");
-            Console.WriteLine("1. Low");
-            Console.WriteLine("2. Medium");
-            Console.WriteLine("3. High");
-            Console.Write("Choose priority: ");
-
-            string priorityInput = Console.ReadLine() ?? "";
-
-            Priority priority;
-
-            if (priorityInput == "1")
-            {
-                priority = Priority.Low;
-            }
-            else if (priorityInput == "2")
-            {
-                priority = Priority.Medium;
-            }
-            else if (priorityInput == "3")
-            {
-                priority = Priority.High;
-            }
-            else
-            {
-                Console.WriteLine("Invalid priority.");
-                return;
-            }
-
-            Console.Write("Enter Assignee: ");
-            string assignee = Console.ReadLine() ?? "";
-
-            if (string.IsNullOrWhiteSpace(id) ||
-                string.IsNullOrWhiteSpace(title) ||
-                string.IsNullOrWhiteSpace(assignee))
-            {
-                Console.WriteLine("Required information cannot be empty.");
-                return;
-            }
-            else
-            {
-                Task newTask = new Task(
-                    id, title, description, dueDate, priority, assignee);
-
-                try
+                if (string.IsNullOrWhiteSpace(id))
                 {
-                    CreateTask(newTask);
-                    Console.ForegroundColor = ConsoleColor.Green;
-                    Console.WriteLine("Task created successfully!");
-                    Console.ResetColor();
+                    Console.WriteLine("Task ID cannot be empty.");
                 }
-                catch (InvalidOperationException ex)
+                else if (tasks.Any(t => t.Id.Equals(id, StringComparison.OrdinalIgnoreCase)))
                 {
-                    Console.WriteLine(ex.Message);
+                    Console.WriteLine("This Task ID already exists.");
+                }
+                else
+                {
+                    Console.Write("Enter Task Title: ");
+                    string title = Console.ReadLine()?.Trim() ?? "";
+                    Console.Write("Enter Task Description: ");
+                    string description = Console.ReadLine()?.Trim() ?? "";
+                    Console.Write("Enter Assignee Name: ");
+                    string assignee = Console.ReadLine()?.Trim() ?? "";
+                    Console.Write("Enter Due Date (dd/MM/yyyy): ");
+                    string dateInput = Console.ReadLine() ?? "";
+
+                    DateTime dueDate;
+                    bool validDate = DateTime.TryParseExact( dateInput,
+                        "dd/MM/yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out dueDate);
+
+                    if (string.IsNullOrWhiteSpace(title))
+                    {
+                        Console.WriteLine("Task title cannot be empty.");
+                    }
+                    else if (string.IsNullOrWhiteSpace(description))
+                    {
+                        Console.WriteLine("Description cannot be empty.");
+                    }
+                    else if (string.IsNullOrWhiteSpace(assignee))
+                    {
+                        Console.WriteLine("Assignee cannot be empty.");
+                    }
+                    else if (!validDate)
+                    {
+                        Console.WriteLine("Invalid date. Use dd/MM/yyyy.");
+                    }
+                    else
+                    {
+                        Console.WriteLine("\nSelect Priority:");
+                        Console.WriteLine("1. Low");
+                        Console.WriteLine("2. Medium");
+                        Console.WriteLine("3. High");
+                        Console.Write("Enter priority: ");
+                        string priorityChoice = Console.ReadLine() ?? "";
+
+                        Priority priority;
+
+                        if (priorityChoice == "1")
+                        {
+                            priority = Priority.Low;
+                        }
+                        else if (priorityChoice == "2")
+                        {
+                            priority = Priority.Medium;
+                        }
+                        else if (priorityChoice == "3")
+                        {
+                            priority = Priority.High;
+                        }
+                        else
+                        {
+                            Console.WriteLine("Invalid priority.");
+                            Pause();
+                            return;
+                        }
+
+                        Task newTask = new Task(
+                            id,
+                            title,
+                            description,
+                            dueDate,
+                            priority,
+                            assignee);
+
+                        CreateTask(newTask);
+                        Console.ForegroundColor = ConsoleColor.Green;
+                        Console.WriteLine("\nTask created successfully!");
+                        Console.ResetColor();
+                    }
                 }
             }
+            catch (Exception ex)
+            {
+                Console.WriteLine("\nUnable to create task: " + ex.Message);
+            }
 
-            Console.WriteLine("\nPress any key to continue...");
-            Console.ReadKey();
+            Pause();
         }
 
         // 2. VIEW ALL TASKS SCREEN
@@ -119,19 +134,16 @@ namespace TaskProjectTracker
             Console.WriteLine("===== ALL TASKS =====");
             Console.ResetColor();
 
-            List<Task> allTasks = GetAllTasks();
-
-            if (allTasks.Count > 0)
+            if (tasks.Count == 0)
             {
-                DisplayTasks(allTasks);
+                Console.WriteLine("\nNo tasks available.");
             }
             else
             {
-                Console.WriteLine("No tasks available.");
+                DisplayTasks(tasks);
             }
 
-            Console.WriteLine("\nPress any key to continue...");
-            Console.ReadKey();
+            Pause();
         }
 
         // 3. UPDATE TASK SCREEN
@@ -139,56 +151,71 @@ namespace TaskProjectTracker
         {
             Console.Clear();
             Console.ForegroundColor = ConsoleColor.Cyan;
-            Console.WriteLine("===== UPDATE TASK =====");
+            Console.WriteLine("===== UPDATE TASK STATUS =====");
             Console.ResetColor();
 
-            Console.Write("Enter Task ID: ");
-            string id = Console.ReadLine() ?? "";
-
-            Task? task = tasks.FirstOrDefault(t => t.Id == id);
-
-            if (task != null)
+            if (tasks.Count == 0)
             {
-                Console.WriteLine("\nCurrent Status: " + task.Status);
-
-                Console.WriteLine("\nSelect New Status:");
-                Console.WriteLine("1. To Do");
-                Console.WriteLine("2. In Progress");
-                Console.WriteLine("3. Done");
-                Console.Write("Choose: ");
-
-                string choice = Console.ReadLine() ?? "";
-
-                if (choice == "1")
-                {
-                    task.UpdateStatus(TaskStatus.ToDo);
-                }
-                else if (choice == "2")
-                {
-                    task.UpdateStatus(TaskStatus.InProgress);
-                }
-                else if (choice == "3")
-                {
-                    task.UpdateStatus(TaskStatus.Done);
-                }
-                else
-                {
-                    Console.WriteLine("Invalid status selection.");
-                    Console.WriteLine("\nPress any key to continue...");
-                    Console.ReadKey();
-                    return;
-                }
-
-                UpdateTask(task);
-                Console.WriteLine("Task updated successfully.");
+                Console.WriteLine("\nNo tasks available.");
             }
             else
             {
-                Console.WriteLine("Task not found.");
+                Console.Write("\nEnter Task ID: ");
+                string id = Console.ReadLine()?.Trim() ?? "";
+                Task? task = tasks.FirstOrDefault(t => t.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
+
+                if (task == null)
+                {
+                    Console.WriteLine("\nTask not found.");
+                }
+                else
+                {
+                    Console.WriteLine("\nTask: " + task.Title);
+                    Console.WriteLine("Current Status: " + task.Status);
+                    Console.WriteLine("\nSelect New Status:");
+                    Console.WriteLine("1. To Do");
+                    Console.WriteLine("2. In Progress");
+                    Console.WriteLine("3. Done");
+                    Console.Write("\nEnter your choice: ");
+                    string choice = Console.ReadLine() ?? "";
+
+                    TaskStatus newStatus;
+
+                    if (choice == "1")
+                    {
+                        newStatus = TaskStatus.ToDo;
+                    }
+                    else if (choice == "2")
+                    {
+                        newStatus = TaskStatus.InProgress;
+                    }
+                    else if (choice == "3")
+                    {
+                        newStatus = TaskStatus.Done;
+                    }
+                    else
+                    {
+                        Console.WriteLine("Invalid status choice.");
+                        Pause();
+                        return;
+                    }
+
+                    try
+                    {
+                        task.UpdateStatus(newStatus);
+                        UpdateTask(task);
+                        Console.ForegroundColor = ConsoleColor.Green;
+                        Console.WriteLine("\nTask status updated successfully!");
+                        Console.ResetColor();
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.WriteLine("\nUnable to update task: " + ex.Message);
+                    }
+                }
             }
 
-            Console.WriteLine("\nPress any key to continue...");
-            Console.ReadKey();
+            Pause();
         }
 
         // 4. DELETE TASK SCREEN
@@ -199,32 +226,52 @@ namespace TaskProjectTracker
             Console.WriteLine("===== DELETE TASK =====");
             Console.ResetColor();
 
-            Console.Write("Enter Task ID: ");
-            string id = Console.ReadLine() ?? "";
-
-            Console.Write("Are you sure? (Y/N): ");
-            string confirmation = Console.ReadLine() ?? "";
-
-            if (confirmation.Equals("Y", StringComparison.OrdinalIgnoreCase))
+            if (tasks.Count == 0)
             {
-                bool deleted = DeleteTask(id);
-
-                if (deleted)
-                {
-                    Console.WriteLine("Task deleted successfully.");
-                }
-                else
-                {
-                    Console.WriteLine("Task not found.");
-                }
+                Console.WriteLine("\nNo tasks available.");
             }
             else
             {
-                Console.WriteLine("Deletion cancelled.");
+                Console.Write("\nEnter Task ID: ");
+                string id = Console.ReadLine()?.Trim() ?? "";
+                Task? task = tasks.FirstOrDefault(t => t.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
+
+                if (task == null)
+                {
+                    Console.WriteLine("\nTask not found.");
+                }
+                else
+                {
+                    Console.WriteLine("\nTask: " + task.Title);
+                    Console.Write("Are you sure you want to delete it? (Y/N): ");
+                    string confirmation = Console.ReadLine()?.Trim().ToUpperInvariant() ?? "";
+
+                    if (confirmation == "Y")
+                    {
+                        try
+                        {
+                            DeleteTask(task.Id);
+                            Console.ForegroundColor = ConsoleColor.Green;
+                            Console.WriteLine("\nTask deleted successfully!");
+                            Console.ResetColor();
+                        }
+                        catch (Exception ex)
+                        {
+                            Console.WriteLine("\nUnable to delete task: " + ex.Message);
+                        }
+                    }
+                    else if (confirmation == "N")
+                    {
+                        Console.WriteLine("\nDeletion cancelled.");
+                    }
+                    else
+                    {
+                        Console.WriteLine("\nInvalid confirmation.");
+                    }
+                }
             }
 
-            Console.WriteLine("\nPress any key to continue...");
-            Console.ReadKey();
+            Pause();
         }
 
         // 5. SEARCH TASKS SCREEN
@@ -235,22 +282,36 @@ namespace TaskProjectTracker
             Console.WriteLine("===== SEARCH TASKS =====");
             Console.ResetColor();
 
-            Console.Write("Enter ID, title or assignee: ");
-            string keyword = Console.ReadLine() ?? "";
-
-            List<Task> results = SearchTasks(keyword);
-
-            if (results.Count > 0)
+            if (tasks.Count == 0)
             {
-                DisplayTasks(results);
+                Console.WriteLine("\nNo tasks available.");
             }
             else
             {
-                Console.WriteLine("No matching tasks found.");
+                Console.Write("\nEnter Task ID, Title or Assignee: ");
+                string keyword = Console.ReadLine()?.Trim() ?? "";
+
+                if (string.IsNullOrWhiteSpace(keyword))
+                {
+                    Console.WriteLine("\nSearch keyword cannot be empty.");
+                }
+                else
+                {
+                    List<Task> results = SearchTasks(keyword);
+
+                    if (results.Count == 0)
+                    {
+                        Console.WriteLine("\nNo matching tasks found.");
+                    }
+                    else
+                    {
+                        Console.WriteLine("\nSearch Results:");
+                        DisplayTasks(results);
+                    }
+                }
             }
 
-            Console.WriteLine("\nPress any key to continue...");
-            Console.ReadKey();
+            Pause();
         }
 
         // 6. SORT TASKS SCREEN
@@ -261,124 +322,155 @@ namespace TaskProjectTracker
             Console.WriteLine("===== SORT TASKS =====");
             Console.ResetColor();
 
-            Console.WriteLine("1. Sort by Priority");
-            Console.WriteLine("2. Sort by Deadline");
-            Console.Write("Choose option: ");
-
-            string choice = Console.ReadLine() ?? "";
-
-            if (choice == "1")
+            if (tasks.Count == 0)
             {
-                DisplayTasks(SortByPriority());
-            }
-            else if (choice == "2")
-            {
-                DisplayTasks(SortByDeadline());
+                Console.WriteLine("\nNo tasks available.");
             }
             else
             {
-                Console.WriteLine("Invalid sorting option.");
+                Console.WriteLine("\n1. Sort by Priority (High to Low)");
+                Console.WriteLine("2. Sort by Deadline (Earliest First)");
+                Console.Write("\nEnter your choice: ");
+                string choice = Console.ReadLine() ?? "";
+
+                List<Task> sortedTasks;
+
+                if (choice == "1")
+                {
+                    sortedTasks = SortByPriority();
+                    Console.WriteLine("\nTasks sorted by priority:");
+                    DisplayTasks(sortedTasks);
+                }
+                else if (choice == "2")
+                {
+                    sortedTasks = SortByDeadline();
+                    Console.WriteLine("\nTasks sorted by deadline:");
+                    DisplayTasks(sortedTasks);
+                }
+                else
+                {
+                    Console.WriteLine("\nInvalid sorting choice.");
+                }
             }
 
-            Console.WriteLine("\nPress any key to continue...");
-            Console.ReadKey();
+            Pause();
         }
 
-        // DISPLAY TASK INFORMATION
-        private void DisplayTasks(List<Task> taskList)
-        {
-            foreach (Task task in taskList)
-            {
-                Console.WriteLine("--------------------------------");
-                Console.WriteLine("ID: " + task.Id);
-                Console.WriteLine("Title: " + task.Title);
-                Console.WriteLine("Description: " + task.Description);
-                Console.WriteLine("Due Date: " + task.DueDate.ToString("dd/MM/yyyy"));
-                Console.WriteLine("Priority: " + task.Priority);
-                Console.WriteLine("Assignee: " + task.Assignee);
-                Console.WriteLine("Status: " + task.Status);
-            }
-
-            Console.WriteLine("--------------------------------");
-        }
-
-        // TASK BUSINESS OPERATIONS
-
+        // 7. CREATE TASK
         public void CreateTask(Task task)
         {
-            if (tasks.Any(t => t.Id == task.Id))
+            if (task == null)
             {
-                throw new InvalidOperationException("Task ID already exists.");
+                throw new ArgumentNullException(nameof(task));
+            }
+            else if (tasks.Any(t => t.Id.Equals(task.Id, StringComparison.OrdinalIgnoreCase)))
+            {
+                throw new InvalidOperationException("A task with this ID already exists.");
             }
             else
             {
                 tasks.Add(task);
-                repository.SaveTasks(tasks);
-                logger.LogActivity($"Task {task.Id} created.");
+
+                try
+                {
+                    repository.SaveTasks(tasks);
+                    logger.LogActivity("Created task: " + task.Id + " - " + task.Title);
+                }
+                catch
+                {
+                    tasks.Remove(task);
+                    throw;
+                }
             }
         }
 
+        // 8. UPDATE TASK
         public void UpdateTask(Task updatedTask)
         {
-            int index = tasks.FindIndex(t => t.Id == updatedTask.Id);
+            if (updatedTask == null)
+            {
+                throw new ArgumentNullException(nameof(updatedTask));
+            }
+            else
+            {
+                int taskIndex = tasks.FindIndex(t => t.Id.Equals(updatedTask.Id, StringComparison.OrdinalIgnoreCase));
 
-            if (index == -1)
+                if (taskIndex == -1)
+                {
+                    throw new InvalidOperationException("Task not found.");
+                }
+                else
+                {
+                    Task previousTask = tasks[taskIndex];
+                    tasks[taskIndex] = updatedTask;
+
+                    try
+                    {
+                        repository.SaveTasks(tasks);
+                        logger.LogActivity("Updated task status: " + updatedTask.Id + " - " + updatedTask.Status);
+                    }
+                    catch
+                    {
+                        tasks[taskIndex] = previousTask;
+                        throw;
+                    }
+                }
+            }
+        }
+
+        // 9. DELETE TASK
+        public void DeleteTask(string id)
+        {
+            Task? task = tasks.FirstOrDefault(t => t.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
+
+            if (task == null)
             {
                 throw new InvalidOperationException("Task not found.");
             }
             else
             {
-                tasks[index] = updatedTask;
-                repository.SaveTasks(tasks);
-                logger.LogActivity($"Task {updatedTask.Id} updated.");
-            }
-        }
-
-        public bool DeleteTask(string id)
-        {
-            Task? task = tasks.FirstOrDefault(t => t.Id == id);
-
-            if (task == null)
-            {
-                return false;
-            }
-            else
-            {
                 tasks.Remove(task);
-                repository.SaveTasks(tasks);
-                logger.LogActivity($"Task {id} deleted.");
-                return true;
+
+                try
+                {
+                    repository.SaveTasks(tasks);
+                    logger.LogActivity("Deleted task: " + task.Id + " - " + task.Title);
+                }
+                catch
+                {
+                    tasks.Add(task);
+                    throw;
+                }
             }
         }
 
+        // 10. GET ALL TASKS
         public List<Task> GetAllTasks()
         {
             return new List<Task>(tasks);
         }
 
-        // LINEAR SEARCH
+        // 11. SEARCH ALGORITHM
         public List<Task> SearchTasks(string keyword)
         {
             List<Task> results = new List<Task>();
 
             foreach (Task task in tasks)
             {
-                if (task.Id.Contains(keyword, StringComparison.OrdinalIgnoreCase) ||
-                    task.Title.Contains(keyword, StringComparison.OrdinalIgnoreCase) ||
-                    task.Assignee.Contains(keyword, StringComparison.OrdinalIgnoreCase))
+                bool matchesId = task.Id.Contains(keyword, StringComparison.OrdinalIgnoreCase);
+                bool matchesTitle = task.Title.Contains(keyword, StringComparison.OrdinalIgnoreCase);
+                bool matchesAssignee = task.Assignee.Contains(keyword, StringComparison.OrdinalIgnoreCase);
+
+                if (matchesId || matchesTitle || matchesAssignee)
                 {
                     results.Add(task);
-                }
-                else
-                {
-                    // This task does not match the search keyword.
                 }
             }
 
             return results;
         }
 
-        // BUBBLE SORT BY PRIORITY
+        // 12. BUBBLE SORT BY PRIORITY
         public List<Task> SortByPriority()
         {
             List<Task> sortedTasks = new List<Task>(tasks);
@@ -389,12 +481,9 @@ namespace TaskProjectTracker
                 {
                     if (sortedTasks[j].Priority < sortedTasks[j + 1].Priority)
                     {
-                        (sortedTasks[j], sortedTasks[j + 1]) =
-                        (sortedTasks[j + 1], sortedTasks[j]);
-                    }
-                    else
-                    {
-                        // No swap is required.
+                        Task temporaryTask = sortedTasks[j];
+                        sortedTasks[j] = sortedTasks[j + 1];
+                        sortedTasks[j + 1] = temporaryTask;
                     }
                 }
             }
@@ -402,7 +491,7 @@ namespace TaskProjectTracker
             return sortedTasks;
         }
 
-        // BUBBLE SORT BY DEADLINE
+        // 13. BUBBLE SORT BY DEADLINE
         public List<Task> SortByDeadline()
         {
             List<Task> sortedTasks = new List<Task>(tasks);
@@ -413,17 +502,139 @@ namespace TaskProjectTracker
                 {
                     if (sortedTasks[j].DueDate > sortedTasks[j + 1].DueDate)
                     {
-                        (sortedTasks[j], sortedTasks[j + 1]) =
-                        (sortedTasks[j + 1], sortedTasks[j]);
-                    }
-                    else
-                    {
-                        // No swap is required.
+                        Task temporaryTask = sortedTasks[j];
+                        sortedTasks[j] = sortedTasks[j + 1];
+                        sortedTasks[j + 1] = temporaryTask;
                     }
                 }
             }
 
             return sortedTasks;
+        }
+
+        // 14. DISPLAY TASKS
+        private void DisplayTasks(List<Task> taskList)
+        {
+            foreach (Task task in taskList)
+            {
+                Console.WriteLine("----------------------------------------");
+                Console.WriteLine("Task ID:     " + task.Id);
+                Console.WriteLine("Title:       " + task.Title);
+                Console.WriteLine("Description: " + task.Description);
+                Console.WriteLine("Due Date:    " + task.DueDate.ToString("dd/MM/yyyy"));
+                Console.WriteLine("Priority:    " + task.Priority);
+                Console.WriteLine("Assignee:    " + task.Assignee);
+                Console.WriteLine("Status:      " + task.Status);
+
+                if (task.IsOverdue())
+                {
+                    Console.ForegroundColor = ConsoleColor.Red;
+                    Console.WriteLine("Task Status: OVERDUE");
+                    Console.ResetColor();
+                }
+            }
+
+            Console.WriteLine("----------------------------------------");
+        }
+
+        // 15. GENERATE REPORTS SCREEN
+        public void GenerateReportsScreen()
+        {
+            bool isRunning = true;
+
+            while (isRunning)
+            {
+                Console.Clear();
+                Console.ForegroundColor = ConsoleColor.Cyan;
+                Console.WriteLine("===== GENERATE REPORTS =====");
+                Console.ResetColor();
+                Console.WriteLine("\n1. Overdue Tasks Report");
+                Console.WriteLine("2. Upcoming Tasks Report");
+                Console.WriteLine("0. Back to Main Menu");
+                Console.Write("\nChoose an option: ");
+                string choice = Console.ReadLine() ?? "";
+
+                if (choice == "1")
+                {
+                    GenerateAndSaveReport(true);
+                }
+                else if (choice == "2")
+                {
+                    GenerateAndSaveReport(false);
+                }
+                else if (choice == "0")
+                {
+                    isRunning = false;
+                }
+                else
+                {
+                    Console.WriteLine("\nInvalid choice.");
+                    Pause();
+                }
+            }
+        }
+
+        // 16. GENERATE AND SAVE SELECTED REPORT
+        private void GenerateAndSaveReport(bool isOverdueReport)
+        {
+            try
+            {
+                ReportGenerator reportGenerator;
+
+                if (isOverdueReport)
+                {
+                    reportGenerator = new OverdueReportGenerator(GetAllTasks());
+                }
+                else
+                {
+                    reportGenerator = new UpcomingReportGenerator(GetAllTasks());
+                }
+
+                string reportContent = reportGenerator.GenerateReport();
+                string reportsFolder = Path.Combine(AppContext.BaseDirectory, "Data", "Reports");
+                Directory.CreateDirectory(reportsFolder);
+
+                string fileName;
+
+                if (isOverdueReport)
+                {
+                    fileName = "OverdueReport.txt";
+                }
+                else
+                {
+                    fileName = "UpcomingReport.txt";
+                }
+
+                string filePath = Path.Combine(reportsFolder, fileName);
+                File.WriteAllText(filePath, reportContent);
+
+                Console.Clear();
+                Console.ForegroundColor = ConsoleColor.Cyan;
+                Console.WriteLine("===== REPORT RESULT =====");
+                Console.ResetColor();
+                Console.WriteLine("\n" + reportContent);
+                Console.ForegroundColor = ConsoleColor.Green;
+                Console.WriteLine("\nReport saved successfully!");
+                Console.ResetColor();
+                Console.WriteLine("Saved location: " + filePath);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                Console.WriteLine("\nPermission denied: " + ex.Message);
+            }
+            catch (IOException ex)
+            {
+                Console.WriteLine("\nFile error while saving report: " + ex.Message);
+            }
+
+            Pause();
+        }
+
+        // 17. COMMON PAUSE METHOD
+        private void Pause()
+        {
+            Console.WriteLine("\nPress any key to continue...");
+            Console.ReadKey();
         }
     }
 }
